@@ -1,0 +1,7 @@
+.env*
+.vercel
+node_modules
+README.md
+dev-server.mjs
+auto-deploy.mjs
+*.command

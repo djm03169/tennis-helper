@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>연남's 테니스 영상 분석기 (1단계)</title>
+  <style>
+    :root {
+      --bg: #0f1713;
+      --panel: #16221c;
+      --border: #284034;
+      --court: #2b7a4b;
+      --ball: #d4ff47;
+      --text: #f3f7f4;
+      --muted: #9eb3a6;
+      --good: #60a5fa;
+      --great: #facc15;
+      --perfect: #4ade80;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px 16px 56px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -0.02em;
+    }
+
+    .stage-badge {
+      background: var(--ball);
+      color: #102016;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .dropzone {
+      border: 2px dashed #427057;
+      background: rgba(22, 34, 28, 0.9);
+      border-radius: 18px;
+      padding: 24px 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      margin-bottom: 18px;
+    }
+
+    .dropzone.dragover {
+      background: #1d3528;
+      border-color: var(--ball);
+    }
+
+    .dropzone strong {
+      display: block;
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    .dropzone span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .upload-status {
+      margin-top: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ball);
+    }
+
+    .viewer-shell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #070b09;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      margin-bottom: 14px;
+    }
+
+    .viewer-shell video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #070b09;
+    }
+
+    .trail-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+      cursor: crosshair;
+    }
+
+    .trail-canvas.drawing {
+      pointer-events: auto;
+    }
+
+    .placeholder-video {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    /* 좌상단 스코어보드 */
+    .scoreboard-overlay {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: rgba(10, 18, 14, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 8px 12px;
+      min-width: 215px;
+      z-index: 4;
+    }
+
+    .sb-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--ball);
+      letter-spacing: 0.04em;
+      margin-bottom: 5px;
+    }
+
+    .sb-row {
+      display: grid;
+      grid-template-columns: 1fr 28px 28px 34px;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 0;
+    }
+
+    .sb-cell {
+      text-align: center;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 5px;
+      padding: 2px 0;
+    }
+
+    .sb-pts {
+      background: var(--ball);
+      color: #102016;
+      font-weight: 900;
+    }
+
+    /* 우상단 미니맵 */
+    .minimap-overlay {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(10, 18, 14, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      border-radius: 12px;
+      padding: 8px;
+      width: 132px;
+      z-index: 4;
+    }
+
+    .mm-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: #d6ebe0;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    /* 하단 점수/구속/구질 영역 (껍데기) */
+    .hud-bottom {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.5fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .hud-bottom {
+        grid-template-columns: 1fr;
+      }
+      .scoreboard-overlay {
+        min-width: 170px;
+        padding: 6px 8px;
+      }
+      .minimap-overlay {
+        width: 96px;
+      }
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .metric-value {
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .grade-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .grade-pill {
+      flex: 1;
+      text-align: center;
+      padding: 9px 6px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 900;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .grade-pill.active[data-grade="Good"] {
+      background: rgba(96, 165, 250, 0.22);
+      border-color: var(--good);
+      color: #dbeafe;
+    }
+
+    .grade-pill.active[data-grade="Great"] {
+      background: rgba(250, 204, 21, 0.22);
+      border-color: var(--great);
+      color: #fef9c3;
+    }
+
+    .grade-pill.active[data-grade="Perfect"] {
+      background: rgba(74, 222, 128, 0.24);
+      border-color: var(--perfect);
+      color: #dcfce7;
+    }
+
+    .controls-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: #1f3128;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn:hover { background: #294135; }
+
+    .btn-accent {
+      background: var(--ball);
+      border-color: var(--ball);
+      color: #102016;
+    }
+
+    .panel-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 780px) {
+      .panel-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 15px;
+    }
+
+    .video-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .video-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 13px;
+    }
+
+    .video-item small {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .ref-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: #cce0d4;
+      display: grid;
+      gap: 6px;
+    }
+
+    .ref-list a {
+      color: var(--ball);
+      text-decoration: none;
+    }
+
+    .ref-list a:hover { text-decoration: underline; }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🎾 연남's 테니스 영상 분석기</h1>
+        <p class="subtitle">Apple Silicon 맥북 로컬 실행용 · 1단계 뼈대 (업로드 UI + Python 백엔드 + 오버레이 화면)</p>
+      </div>
+      <span class="stage-badge">STEP 2 · 자동 볼 추적</span>
+    </header>
+
+    <div class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v" hidden />
+      <strong>여기로 테니스 영상(.mp4)을 끌어다 놓거나 클릭해서 골라 줘!</strong>
+      <span>최대 10GB · 내 맥북의 uploads/ 폴더에만 안전하게 저장돼</span>
+      <div class="upload-status" id="uploadStatus"></div>
+    </div>
+
+    <div class="viewer-shell">
+      <video id="videoPlayer" controls playsinline></video>
+      <canvas id="trailCanvas" class="trail-canvas"></canvas>
+      <div class="placeholder-video" id="placeholderVideo">
+        <div style="font-size:40px;margin-bottom:8px;">📹</div>
+        <div style="font-size:15px;font-weight:700;color:#dcebe2;">아직 선택된 영상이 없어</div>
+        <div style="font-size:12px;margin-top:4px;">위 칸에 .mp4 영상을 올리면 여기 위에 스코어보드·미니맵이 겹쳐서 떠!</div>
+      </div>
+
+      <!-- 좌상단 스코어보드 (UI 껍데기) -->
+      <div class="scoreboard-overlay">
+        <div class="sb-head">
+          <span>SCOREBOARD</span>
+          <span id="sbSetLabel">SET 1</span>
+        </div>
+        <div class="sb-row">
+          <span>PLAYER A</span>
+          <span class="sb-cell" id="aSet">0</span>
+          <span class="sb-cell" id="aGame">0</span>
+          <span class="sb-cell sb-pts" id="aPts">0</span>
+        </div>
+        <div class="sb-row">
+          <span>PLAYER B</span>
+          <span class="sb-cell" id="bSet">0</span>
+          <span class="sb-cell" id="bGame">0</span>
+          <span class="sb-cell sb-pts" id="bPts">0</span>
+        </div>
+      </div>
+
+      <!-- 우상단 미니맵 + 공 궤적 (UI 껍데기) -->
+      <div class="minimap-overlay">
+        <div class="mm-label">COURT MINIMAP (예시)</div>
+        <svg viewBox="0 0 120 180" width="100%" aria-label="테니스 코트 미니맵 예시">
+          <rect x="8" y="8" width="104" height="164" rx="4" fill="#1e6f46" stroke="#ffffff" stroke-width="2" />
+          <line x1="22" y1="8" x2="22" y2="172" stroke="#ffffff" stroke-width="1.3" />
+          <line x1="98" y1="8" x2="98" y2="172" stroke="#ffffff" stroke-width="1.3" />
+          <line x1="8" y1="90" x2="112" y2="90" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 2" />
+          <line x1="22" y1="48" x2="98" y2="48" stroke="#ffffff" stroke-width="1.3" />
+          <line x1="22" y1="132" x2="98" y2="132" stroke="#ffffff" stroke-width="1.3" />
+          <line x1="60" y1="48" x2="60" y2="132" stroke="#ffffff" stroke-width="1.3" />
+          <!-- 예시 공 궤적 -->
+          <path d="M 38 152 Q 66 96 86 28" fill="none" stroke="#d4ff47" stroke-width="2.5" stroke-dasharray="5 3" />
+          <circle id="mmBall" cx="86" cy="28" r="4.5" fill="#d4ff47" />
+          <!-- 예시 선수 위치 -->
+          <circle cx="38" cy="154" r="5" fill="#60a5fa" stroke="#ffffff" stroke-width="1.3" />
+          <circle cx="80" cy="24" r="5" fill="#f87171" stroke="#ffffff" stroke-width="1.3" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- 자동 볼 추적(2단계) 컨트롤 바 -->
+    <div class="controls-bar" style="border-color:#3a6a4d;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-accent" id="btnAutoTrack" type="button">🤖 자동 볼 추적 실행</button>
+        <label style="font-size:12px;color:var(--muted);">시작(초)
+          <input id="trackStart" type="number" min="0" value="0" style="width:62px;padding:5px 7px;border-radius:8px;border:1px solid var(--border);background:#0f1713;color:var(--text);" />
+        </label>
+        <label style="font-size:12px;color:var(--muted);">길이(초)
+          <input id="trackDuration" type="number" min="1" max="60" value="25" style="width:62px;padding:5px 7px;border-radius:8px;border:1px solid var(--border);background:#0f1713;color:var(--text);" />
+        </label>
+        <button class="btn" id="btnToggleAutoOverlay" type="button">자동 궤적: 켜짐</button>
+      </div>
+      <div id="autoTrackStatus" style="font-size:12px;color:var(--ball);font-weight:700;">
+        영상을 고른 뒤 '자동 볼 추적 실행'을 눌러 봐!
+      </div>
+    </div>
+
+    <!-- 하단 볼 궤적 · 내보내기 · 스코어 테스트 버튼 -->
+    <div class="controls-bar">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button class="btn btn-accent" id="btnToggleTrail" type="button">볼 궤적 찍기: 꺼짐</button>
+        <button class="btn" id="btnStepBack" type="button">-0.05초</button>
+        <button class="btn" id="btnStepFwd" type="button">+0.05초</button>
+        <button class="btn" id="btnUndoTrail" type="button">마지막 점 지우기</button>
+        <button class="btn" id="btnClearTrail" type="button">궤적 전체 지우기</button>
+        <button class="btn btn-accent" id="btnExportPng" type="button">📸 분석 화면 PNG 저장</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button class="btn" id="btnAddA" type="button">A 득점 +</button>
+        <button class="btn" id="btnAddB" type="button">B 득점 +</button>
+        <button class="btn" id="btnResetScore" type="button">점수 초기화</button>
+      </div>
+    </div>
+    <div id="toolHint" style="font-size:12px;color:var(--muted);margin:-8px 0 14px 4px;">
+      💡 <strong>볼 궤적 팁:</strong> 지금은 AI 자동 추적 연결 전이라 <strong>'볼 궤적 찍기'</strong>를 켜고, 영상을 조금씩(+0.05초) 넘기며 공 위치를 클릭하면 노란 잔상 궤적이 그려져!
+    </div>
+
+    <!-- 하단 분석 HUD 껍데기 (구속 / 구질 / Good-Great-Perfect) -->
+    <div class="hud-bottom">
+      <div class="metric-box">
+        <div class="metric-label">공 속도 (현재 화면 상대값)</div>
+        <div class="metric-value" id="speedValue">-- km/h</div>
+        <div class="metric-sub" id="speedSub">실제 km/h는 코트 보정(3단계) 후 표시</div>
+      </div>
+
+      <div class="metric-box">
+        <div class="metric-label">구질 분류 (연결 예정)</div>
+        <div class="metric-value" style="font-size:18px;">대기 중</div>
+        <div class="metric-sub">플랫 · 슬라이스 · 탑스핀 · 발리 · 서브 · 스트로크</div>
+      </div>
+
+      <div class="metric-box">
+        <div class="metric-label">폼 · 공 점수 표시 영역 (껍데기 · 눌러보기 가능)</div>
+        <div class="grade-row" id="gradeRow">
+          <button class="grade-pill" data-grade="Good" type="button">Good</button>
+          <button class="grade-pill active" data-grade="Great" type="button">Great</button>
+          <button class="grade-pill" data-grade="Perfect" type="button">Perfect</button>
+        </div>
+        <div class="metric-sub" id="gradeDesc">지금은 화면 확인용 껍데기야. 나중에 AI 점수 로직을 연결해!</div>
+      </div>
+    </div>
+
+    <div class="panel-grid">
+      <section class="card">
+        <h2>📂 올린 영상 목록</h2>
+        <div class="video-list" id="videoList">
+          <p class="empty-msg">불러오는 중...</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>🔗 다음 단계에서 참고할 오픈소스</h2>
+        <ul class="ref-list">
+          <li>공 추적·미니맵·코트 인식: <a href="https://github.com/yastrebksv/TennisProject" target="_blank" rel="noopener noreferrer">TennisProject ↗</a></li>
+          <li>객체 탐지 파이프라인: <a href="https://github.com/anushacodes/tennis-analysis-with-cv" target="_blank" rel="noopener noreferrer">tennis-analysis-with-cv ↗</a></li>
+          <li>포즈 인식·샷 분류·점수화: <a href="https://github.com/andrenatal/AI_Tennis_Coach" target="_blank" rel="noopener noreferrer">AI_Tennis_Coach ↗</a></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const uploadStatus = document.getElementById("uploadStatus");
+    const videoPlayer = document.getElementById("videoPlayer");
+    const placeholderVideo = document.getElementById("placeholderVideo");
+    const videoList = document.getElementById("videoList");
+    const trailCanvas = document.getElementById("trailCanvas");
+    const trailCtx = trailCanvas.getContext("2d");
+    const toolHint = document.getElementById("toolHint");
+    const autoTrackStatus = document.getElementById("autoTrackStatus");
+    const speedValue = document.getElementById("speedValue");
+    const speedSub = document.getElementById("speedSub");
+    const btnAutoTrack = document.getElementById("btnAutoTrack");
+    const btnToggleAutoOverlay = document.getElementById("btnToggleAutoOverlay");
+
+    let trailMode = false;
+    let showAutoOverlay = true;
+    let selectedGrade = "Great";
+    let currentVideoId = null;
+    let autoTrackData = null; // { points: [{t,x,y,speed_rel,conf}], max_screen_speed, ... }
+    let rafId = null;
+    // normalized coordinates (0~1) inside viewer-shell (수동 클릭 궤적)
+    const trailPoints = [];
+
+    function getRenderedVideoRect(containerW, containerH) {
+      const vw = videoPlayer.videoWidth;
+      const vh = videoPlayer.videoHeight;
+      if (!vw || !vh) {
+        return { x: 0, y: 0, w: containerW, h: containerH };
+      }
+      const scale = Math.min(containerW / vw, containerH / vh);
+      const w = vw * scale;
+      const h = vh * scale;
+      return {
+        x: (containerW - w) / 2,
+        y: (containerH - h) / 2,
+        w,
+        h
+      };
+    }
+
+    function getActiveAutoPoints(currentTime) {
+      if (!showAutoOverlay || !autoTrackData || !Array.isArray(autoTrackData.points)) {
+        return [];
+      }
+      const windowSec = 0.65;
+      const matched = [];
+      for (let i = 0; i < autoTrackData.points.length; i++) {
+        const p = autoTrackData.points[i];
+        if (p.t >= currentTime - windowSec && p.t <= currentTime + 0.03) {
+          matched.push(p);
+        } else if (p.t > currentTime + 0.03) {
+          break;
+        }
+      }
+      // 큰 시간 공백(0.3초 이상) 이후의 점만 남겨 깔끔한 꼬리 유지
+      const clean = [];
+      for (let i = 0; i < matched.length; i++) {
+        if (clean.length > 0 && matched[i].t - clean[clean.length - 1].t > 0.3) {
+          clean.length = 0;
+        }
+        clean.push(matched[i]);
+      }
+      return clean;
+    }
+
+    function drawPointsInRect(ctx, points, rect, strokeColorRgb, headColor) {
+      if (!points || points.length === 0) return;
+
+      if (points.length >= 2) {
+        for (let i = 1; i < points.length; i++) {
+          const p0 = points[i - 1];
+          const p1 = points[i];
+          const alpha = 0.2 + 0.8 * (i / (points.length - 1));
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(rect.x + p0.x * rect.w, rect.y + p0.y * rect.h);
+          ctx.lineTo(rect.x + p1.x * rect.w, rect.y + p1.y * rect.h);
+          ctx.strokeStyle = "rgba(" + strokeColorRgb + ", " + alpha.toFixed(2) + ")";
+          ctx.lineWidth = 2 + 4 * (i / (points.length - 1));
+          ctx.lineCap = "round";
+          ctx.shadowColor = "rgba(" + strokeColorRgb + ", 0.85)";
+          ctx.shadowBlur = 10;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      points.forEach((p, idx) => {
+        const isLast = idx === points.length - 1;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rect.x + p.x * rect.w, rect.y + p.y * rect.h, isLast ? 6.5 : 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = isLast ? headColor : "rgba(" + strokeColorRgb + ", 0.8)";
+        ctx.fill();
+        if (isLast) {
+          ctx.strokeStyle = "#102016";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+    }
+
+    function renderOverlay() {
+      const rect = trailCanvas.getBoundingClientRect();
+      trailCtx.clearRect(0, 0, rect.width, rect.height);
+
+      // 1) 자동 볼 추적 궤적 (영상 실제 비율 영역 기준)
+      const videoRect = getRenderedVideoRect(rect.width, rect.height);
+      const autoPts = getActiveAutoPoints(videoPlayer.currentTime || 0);
+      drawPointsInRect(trailCtx, autoPts, videoRect, "56, 189, 248", "#38bdf8");
+
+      // 현재 속도 표시 업데이트
+      if (autoPts.length > 0) {
+        const last = autoPts[autoPts.length - 1];
+        speedValue.textContent = last.speed_rel > 0 ? last.speed_rel.toFixed(2) + "x/s" : "측정 중";
+        speedSub.textContent = "화면 상대 속도 (최대 " + (autoTrackData.max_screen_speed || 0) + "x/s · km/h 아님)";
+      } else if (autoTrackData) {
+        speedValue.textContent = "대기";
+        speedSub.textContent = "이 구간엔 공 후보가 없거나 자동 추적 범위 밖이야";
+      }
+
+      // 2) 수동 클릭 궤적 (전체 컨테이너 기준)
+      drawPointsInRect(trailCtx, trailPoints, { x: 0, y: 0, w: rect.width, h: rect.height }, "212, 255, 71", "#d4ff47");
+    }
+
+    function resizeTrailCanvas() {
+      const rect = trailCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      trailCanvas.width = Math.max(1, Math.round(rect.width * dpr));
+      trailCanvas.height = Math.max(1, Math.round(rect.height * dpr));
+      trailCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderOverlay();
+    }
+
+    function startRenderLoop() {
+      if (rafId !== null) return;
+      const tick = () => {
+        renderOverlay();
+        if (!videoPlayer.paused && !videoPlayer.ended) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = null;
+        }
+      };
+      rafId = requestAnimationFrame(tick);
+    }
+
+    videoPlayer.addEventListener("play", startRenderLoop);
+    videoPlayer.addEventListener("pause", () => renderOverlay());
+    videoPlayer.addEventListener("seeked", () => renderOverlay());
+    videoPlayer.addEventListener("timeupdate", () => renderOverlay());
+    videoPlayer.addEventListener("loadedmetadata", () => resizeTrailCanvas());
+
+    window.addEventListener("resize", resizeTrailCanvas);
+
+    trailCanvas.addEventListener("click", (e) => {
+      if (!trailMode) return;
+      const rect = trailCanvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+      trailPoints.push({ x, y });
+      resizeTrailCanvas();
+      toolHint.textContent = "궤적 점 " + trailPoints.length + "개 찍힘! (+0.05초 눌러 다음 공 위치를 이어서 찍어 봐)";
+    });
+
+    const btnToggleTrail = document.getElementById("btnToggleTrail");
+    btnToggleTrail.addEventListener("click", () => {
+      trailMode = !trailMode;
+      trailCanvas.classList.toggle("drawing", trailMode);
+      btnToggleTrail.textContent = "볼 궤적 찍기: " + (trailMode ? "켜짐" : "꺼짐");
+      toolHint.textContent = trailMode
+        ? "켜졌어! 영상 위에서 공이 있는 곳을 순서대로 클릭해 봐. (영상 컨트롤을 쓰려면 다시 '꺼짐'으로)"
+        : "꺼졌어! 영상 재생·일시정지를 편하게 쓸 수 있어.";
+    });
+
+    document.getElementById("btnStepBack").addEventListener("click", () => {
+      if (!videoPlayer.src) return;
+      videoPlayer.pause();
+      videoPlayer.currentTime = Math.max(0, videoPlayer.currentTime - 0.05);
+    });
+
+    document.getElementById("btnStepFwd").addEventListener("click", () => {
+      if (!videoPlayer.src) return;
+      videoPlayer.pause();
+      videoPlayer.currentTime = Math.min(videoPlayer.duration || videoPlayer.currentTime + 0.05, videoPlayer.currentTime + 0.05);
+    });
+
+    document.getElementById("btnUndoTrail").addEventListener("click", () => {
+      trailPoints.pop();
+      resizeTrailCanvas();
+      toolHint.textContent = "마지막 점을 지웠어. (남은 점 " + trailPoints.length + "개)";
+    });
+
+    document.getElementById("btnClearTrail").addEventListener("click", () => {
+      trailPoints.length = 0;
+      resizeTrailCanvas();
+      toolHint.textContent = "궤적을 전부 지웠어.";
+    });
+
+    function exportAnalysisPng() {
+      if (!videoPlayer.src || videoPlayer.readyState < 2) {
+        toolHint.textContent = "먼저 영상을 올리고 화면이 뜬 상태에서 저장해 줘!";
+        return;
+      }
+
+      const w = 1280;
+      const h = 720;
+      const barH = 92;
+      const out = document.createElement("canvas");
+      out.width = w;
+      out.height = h + barH;
+      const ctx = out.getContext("2d");
+
+      // 1) 배경 + 영상 프레임 (비율 유지)
+      ctx.fillStyle = "#070b09";
+      ctx.fillRect(0, 0, w, h + barH);
+
+      const vw = videoPlayer.videoWidth;
+      const vh = videoPlayer.videoHeight;
+      const scale = Math.min(w / vw, h / vh);
+      const dw = vw * scale;
+      const dh = vh * scale;
+      const dx = (w - dw) / 2;
+      const dy = (h - dh) / 2;
+      ctx.drawImage(videoPlayer, dx, dy, dw, dh);
+
+      // 2) 자동 볼 추적 궤적(하늘색) + 수동 볼 궤적(노랑) 합성
+      const autoPts = getActiveAutoPoints(videoPlayer.currentTime || 0);
+      drawPointsInRect(ctx, autoPts, { x: dx, y: dy, w: dw, h: dh }, "56, 189, 248", "#38bdf8");
+      drawPointsInRect(ctx, trailPoints, { x: 0, y: 0, w, h }, "212, 255, 71", "#d4ff47");
+
+      // 3) 좌상단 스코어보드 합성
+      ctx.fillStyle = "rgba(10, 18, 14, 0.84)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(22, 22, 270, 96, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#d4ff47";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("SCOREBOARD  ·  SET 1", 36, 44);
+
+      const aPts = document.getElementById("aPts").textContent;
+      const bPts = document.getElementById("bPts").textContent;
+      const aGame = document.getElementById("aGame").textContent;
+      const bGame = document.getElementById("bGame").textContent;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 17px sans-serif";
+      ctx.fillText("PLAYER A", 36, 74);
+      ctx.fillText("PLAYER B", 36, 102);
+
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(166, 56, 32, 24);
+      ctx.fillRect(204, 56, 32, 24);
+      ctx.fillRect(166, 84, 32, 24);
+      ctx.fillRect(204, 84, 32, 24);
+
+      ctx.fillStyle = "#d4ff47";
+      ctx.fillRect(242, 56, 38, 24);
+      ctx.fillRect(242, 84, 38, 24);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillText("0", 182, 74);
+      ctx.fillText(aGame, 220, 74);
+      ctx.fillText("0", 182, 102);
+      ctx.fillText(bGame, 220, 102);
+
+      ctx.fillStyle = "#102016";
+      ctx.fillText(aPts, 261, 74);
+      ctx.fillText(bPts, 261, 102);
+      ctx.textAlign = "left";
+
+      // 4) 우상단 미니맵 (예시)
+      const mx = w - 166;
+      const my = 22;
+      ctx.fillStyle = "rgba(10, 18, 14, 0.84)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.beginPath();
+      ctx.roundRect(mx, my, 144, 214, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#d6ebe0";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("MINIMAP (예시)", mx + 72, my + 20);
+      ctx.textAlign = "left";
+
+      const cx = mx + 18;
+      const cy = my + 30;
+      const cw = 108;
+      const ch = 166;
+      ctx.fillStyle = "#1e6f46";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.fillRect(cx, cy, cw, ch);
+      ctx.strokeRect(cx, cy, cw, ch);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx + 14, cy); ctx.lineTo(cx + 14, cy + ch);
+      ctx.moveTo(cx + cw - 14, cy); ctx.lineTo(cx + cw - 14, cy + ch);
+      ctx.moveTo(cx, cy + ch / 2); ctx.lineTo(cx + cw, cy + ch / 2);
+      ctx.moveTo(cx + 14, cy + 40); ctx.lineTo(cx + cw - 14, cy + 40);
+      ctx.moveTo(cx + 14, cy + ch - 40); ctx.lineTo(cx + cw - 14, cy + ch - 40);
+      ctx.moveTo(cx + cw / 2, cy + 40); ctx.lineTo(cx + cw / 2, cy + ch - 40);
+      ctx.stroke();
+
+      // 5) 하단 분석 정보 바
+      ctx.fillStyle = "#16221c";
+      ctx.fillRect(0, h, w, barH);
+      ctx.fillStyle = "#284034";
+      ctx.fillRect(0, h, w, 2);
+
+      ctx.fillStyle = "#9eb3a6";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("구속 (AI 연결 예정)", 28, h + 30);
+      ctx.fillText("구질 분류 (AI 연결 예정)", 320, h + 30);
+      ctx.fillText("폼 · 공 점수 (UI 선택)", 680, h + 30);
+      ctx.fillText("영상 시점", 1040, h + 30);
+
+      ctx.fillStyle = "#f3f7f4";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText(speedValue.textContent || "-- km/h", 28, h + 66);
+      ctx.fillText("대기 중", 320, h + 66);
+      ctx.fillStyle = selectedGrade === "Perfect" ? "#4ade80" : selectedGrade === "Great" ? "#facc15" : "#60a5fa";
+      ctx.fillText(selectedGrade, 680, h + 66);
+      ctx.fillStyle = "#d4ff47";
+      ctx.fillText(videoPlayer.currentTime.toFixed(2) + "s", 1040, h + 66);
+
+      const link = document.createElement("a");
+      link.download = "yeonnam-tennis-analysis.png";
+      link.href = out.toDataURL("image/png");
+      link.click();
+      toolHint.textContent = "분석 화면 PNG 저장 완료! (다운로드 폴더를 확인해 봐)";
+    }
+
+    document.getElementById("btnExportPng").addEventListener("click", exportAnalysisPng);
+
+    function formatSize(bytes) {
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    async function loadSavedTrack(videoId) {
+      autoTrackData = null;
+      if (!videoId) return;
+      try {
+        const res = await fetch("/api/track/" + encodeURIComponent(videoId));
+        if (!res.ok) {
+          autoTrackStatus.textContent = "아직 자동 분석 전이야. 버튼을 눌러 실행해 봐!";
+          return;
+        }
+        autoTrackData = await res.json();
+        autoTrackStatus.textContent = "불러옴: " + autoTrackData.points_count + "점 추적됨 (" + autoTrackData.start_sec + "s~" + (autoTrackData.start_sec + autoTrackData.duration_sec).toFixed(1) + "s)";
+        renderOverlay();
+      } catch (e) {}
+    }
+
+    btnToggleAutoOverlay.addEventListener("click", () => {
+      showAutoOverlay = !showAutoOverlay;
+      btnToggleAutoOverlay.textContent = "자동 궤적: " + (showAutoOverlay ? "켜짐" : "꺼짐");
+      renderOverlay();
+    });
+
+    btnAutoTrack.addEventListener("click", async () => {
+      if (!currentVideoId) {
+        autoTrackStatus.textContent = "먼저 아래 목록에서 영상을 불러오거나 새로 올려 줘!";
+        return;
+      }
+      const startSec = Number(document.getElementById("trackStart").value) || 0;
+      const durationSec = Number(document.getElementById("trackDuration").value) || 25;
+      btnAutoTrack.disabled = true;
+      autoTrackStatus.textContent = "ffmpeg로 공 추적 중... (보통 3~10초 걸려!)";
+      try {
+        const res = await fetch("/api/analyze/" + encodeURIComponent(currentVideoId), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ start_sec: startSec, duration_sec: durationSec })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          autoTrackStatus.textContent = "실패: " + (data.error || "분석 오류");
+          return;
+        }
+        autoTrackData = data;
+        autoTrackStatus.textContent = "완료! " + data.frames_scanned + "프레임 분석 → " + data.points_count + "점 추적됨 (재생해 봐!)";
+        renderOverlay();
+        refreshVideos();
+      } catch (e) {
+        autoTrackStatus.textContent = "서버 연결 실패! server.py가 켜져 있는지 확인해 줘.";
+      } finally {
+        btnAutoTrack.disabled = false;
+      }
+    });
+
+    function playVideo(url, name, id) {
+      currentVideoId = id || url.split("/").pop();
+      videoPlayer.src = url;
+      placeholderVideo.style.display = "none";
+      uploadStatus.textContent = "선택된 영상: " + name;
+      setTimeout(resizeTrailCanvas, 100);
+      loadSavedTrack(currentVideoId);
+    }
+
+    async function refreshVideos() {
+      try {
+        const res = await fetch("/api/videos");
+        const data = await res.json();
+        const items = data.videos || [];
+        videoList.textContent = "";
+
+        if (items.length === 0) {
+          const p = document.createElement("p");
+          p.className = "empty-msg";
+          p.textContent = "아직 올린 영상이 없어.";
+          videoList.appendChild(p);
+          return;
+        }
+
+        items.forEach((v) => {
+          const row = document.createElement("div");
+          row.className = "video-item";
+
+          const info = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = v.name;
+          const small = document.createElement("small");
+          small.textContent = formatSize(v.size) + " · " + v.status;
+          info.appendChild(title);
+          info.appendChild(small);
+
+          const btn = document.createElement("button");
+          btn.className = "btn btn-accent";
+          btn.type = "button";
+          btn.textContent = "불러오기";
+          btn.addEventListener("click", () => playVideo(v.url, v.name, v.id));
+
+          row.appendChild(info);
+          row.appendChild(btn);
+          videoList.appendChild(row);
+        });
+      } catch (e) {
+        videoList.textContent = "목록을 불러오지 못했어. server.py가 켜져 있는지 확인해 줘!";
+      }
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      const lower = file.name.toLowerCase();
+      if (!lower.endsWith(".mp4") && !lower.endsWith(".mov") && !lower.endsWith(".m4v")) {
+        uploadStatus.textContent = "mp4, mov, m4v 영상 파일만 올려 줘!";
+        return;
+      }
+
+      uploadStatus.textContent = "업로드 중... (" + file.name + ")";
+      try {
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          headers: {
+            "Content-Type": file.type || "video/mp4",
+            "X-Filename": encodeURIComponent(file.name)
+          },
+          body: file
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          uploadStatus.textContent = "실패: " + (data.error || "오류가 났어.");
+          return;
+        }
+        playVideo(data.video.url, data.video.name, data.video.id);
+        uploadStatus.textContent = "업로드 완료! (" + data.video.name + ")";
+        refreshVideos();
+      } catch (e) {
+        uploadStatus.textContent = "서버 연결 실패! server.py를 실행 중인지 확인해 줘.";
+      }
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => uploadFile(fileInput.files[0]));
+
+    ["dragenter", "dragover"].forEach((evName) => {
+      dropzone.addEventListener(evName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((evName) => {
+      dropzone.addEventListener(evName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer.files[0];
+      uploadFile(file);
+    });
+
+    // ---- 점수판 미리 체험 ----
+    const pointSeq = ["0", "15", "30", "40"];
+    const score = { aIdx: 0, bIdx: 0, aGame: 0, bGame: 0 };
+
+    function renderScore() {
+      document.getElementById("aPts").textContent = pointSeq[score.aIdx];
+      document.getElementById("bPts").textContent = pointSeq[score.bIdx];
+      document.getElementById("aGame").textContent = String(score.aGame);
+      document.getElementById("bGame").textContent = String(score.bGame);
+    }
+
+    document.getElementById("btnAddA").addEventListener("click", () => {
+      if (score.aIdx < 3) {
+        score.aIdx += 1;
+      } else {
+        score.aIdx = 0;
+        score.bIdx = 0;
+        score.aGame += 1;
+      }
+      renderScore();
+    });
+
+    document.getElementById("btnAddB").addEventListener("click", () => {
+      if (score.bIdx < 3) {
+        score.bIdx += 1;
+      } else {
+        score.aIdx = 0;
+        score.bIdx = 0;
+        score.bGame += 1;
+      }
+      renderScore();
+    });
+
+    document.getElementById("btnResetScore").addEventListener("click", () => {
+      score.aIdx = 0;
+      score.bIdx = 0;
+      score.aGame = 0;
+      score.bGame = 0;
+      renderScore();
+    });
+
+    // ---- 점수 뱃지 미리 체험 ----
+    const gradeButtons = document.querySelectorAll(".grade-pill");
+    const gradeDesc = document.getElementById("gradeDesc");
+    gradeButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        gradeButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedGrade = btn.dataset.grade;
+        gradeDesc.textContent = "선택됨: " + btn.dataset.grade + " (1단계 UI 미리보기)";
+      });
+    });
+
+    resizeTrailCanvas();
+
+    refreshVideos();
+  </script>
+</body>
+</html>

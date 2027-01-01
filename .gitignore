@@ -1,0 +1,16 @@
+# 비밀키 (절대 올리지 않기)
+.env
+.env.*
+
+# Vercel 연결 정보
+.vercel/
+
+# 개인 영상과 분석 결과
+video-analyzer/uploads/
+video-analyzer/tracks/
+
+# 자동 생성 파일
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store

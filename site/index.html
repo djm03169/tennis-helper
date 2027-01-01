@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>연남's 테니스봇</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="hero-grid">
+      <header class="hero">
+        <div>
+          <span class="badge">연남 테니스 클럽 공용 허브</span>
+          <h1>🎾 연남's 테니스봇</h1>
+          <p>예약 링크, 코트 특성, 날씨, 일정 투표, 양도/티켓팅 메모, 전적·복기까지 한곳에서 모아 보는 페이지야.</p>
+        </div>
+        <div style="font-size:12px;color:#d6ebe0;">
+          안전 모드 · 자동 매크로 없음 · 비밀번호/카드번호는 절대 입력하지 마!
+        </div>
+      </header>
+
+      <aside class="weather-card" id="weatherCard">
+        <div class="weather-top">
+          <span class="weather-title">☀️ 서울 실시간 날씨</span>
+          <button class="btn-secondary" id="refreshWeatherBtn" type="button">새로고침</button>
+        </div>
+        <div>
+          <div class="weather-temp" id="weatherTemp">불러오는 중...</div>
+          <div class="weather-meta" id="weatherDesc">Open-Meteo 공개 날씨 데이터를 확인하고 있어</div>
+        </div>
+        <div class="weather-hours" id="weatherHours"></div>
+        <div class="weather-footer">
+          <span style="color:var(--muted);">비 오면 실내코트 우선!</span>
+          <a class="text-link" href="https://www.weather.go.kr/w/index.do" target="_blank" rel="noopener noreferrer">기상청 날씨누리 ↗</a>
+        </div>
+      </aside>
+    </div>
+
+    <div class="local-banner" style="background:#e6f2ea;border-color:#9bc9ad;color:#144129;">
+      <strong>공용 저장소 연결 완료!</strong> 이제 <strong>일정·참석 투표·티켓팅/양도 메모·드라이브 주소</strong>는 링크로 들어온 클럽원 모두가 함께 보고 수정할 수 있어! (개인 전적·복기만 각자 브라우저에 저장돼. 비밀번호·전화번호는 적지 마!)
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="courts" type="button">1. 예약·코트</button>
+      <button class="tab-btn" data-tab="schedule" type="button">2. 일정·투표·양도</button>
+      <button class="tab-btn" data-tab="matches" type="button">3. 전적·복기</button>
+      <button class="tab-btn" data-tab="videos" type="button">4. 영상 드라이브</button>
+      <button class="tab-btn" data-tab="api" type="button">5. 공식 상태판 (B)</button>
+      <button class="tab-btn" data-tab="map" type="button">6. 코트 지도</button>
+      <button class="tab-btn" data-tab="clock" type="button">7. 서버시간</button>
+    </nav>
+
+    <!-- TAB 1: 예약·코트 -->
+    <div class="tab-panel active" id="tab-courts">
+      <div class="rules-grid">
+        <div class="rule-card">
+          <div class="label">⏰ 시간 1순위</div>
+          <div class="value">주말 10:00 이후 · 평일 19:00 이후</div>
+          <div class="sub">가장 먼저 노리는 시간대</div>
+        </div>
+        <div class="rule-card">
+          <div class="label">🕕 시간 2순위</div>
+          <div class="value">평일 18:00 이후</div>
+          <div class="sub">1순위가 없을 때 확인</div>
+        </div>
+        <div class="rule-card">
+          <div class="label">✅ 최소 확보 시간</div>
+          <div class="value">무조건 2시간 연속</div>
+          <div class="sub">같은 장소면 중간 코트 이동 OK</div>
+        </div>
+      </div>
+
+      <section class="card">
+        <h2>🚀 예약 사이트 7곳 바로가기</h2>
+        <p class="section-desc">버튼을 누르면 새 탭으로 바로 열려. (자동 새로고침·매크로 없이 안전하게 직접 접속)</p>
+        <div class="quick-sites" id="quickSites"></div>
+      </section>
+
+      <section class="card">
+        <h2>🏟️ 코트 순위 & 특성 모아보기</h2>
+        <p class="section-desc">칠 날짜를 고르면 평일/주말과 월에 맞는 예약 페이지로 바로 연결돼. 카드를 눌러도 열려!</p>
+
+        <div class="date-bar">
+          <label for="courtDate">칠 날짜</label>
+          <input id="courtDate" type="date" />
+          <strong id="courtDayType"></strong>
+          <button class="btn-secondary" id="refreshCourtBtn" type="button">상태 새로고침</button>
+          <span id="courtSyncStatus" role="status"></span>
+        </div>
+        <p class="status-help">배지는 접수 기간의 상태야. '접수중'이어도 원하는 시간은 찼을 수 있어.</p>
+
+        <div class="filter-row" id="timeFilters">
+          <span class="filter-label">시간</span>
+          <button class="filter-btn active" data-time="all" type="button">전체</button>
+          <button class="filter-btn" data-time="day" type="button">주간</button>
+          <button class="filter-btn" data-time="night" type="button">저녁·야간</button>
+        </div>
+
+        <div class="filter-row" id="tierFilters">
+          <span class="filter-label">순위</span>
+          <button class="filter-btn active" data-tier="all" type="button">전체</button>
+          <button class="filter-btn" data-tier="1" type="button">1순위 실내</button>
+          <button class="filter-btn" data-tier="2" type="button">2순위 가까운 코트</button>
+          <button class="filter-btn" data-tier="3" type="button">3순위 중간 거리</button>
+        </div>
+
+        <div class="filter-row" id="envFilters">
+          <span class="filter-label">공간</span>
+          <button class="filter-btn active" data-env="all" type="button">전체</button>
+          <button class="filter-btn" data-env="실내" type="button">실내</button>
+          <button class="filter-btn" data-env="실외" type="button">실외</button>
+        </div>
+
+        <div class="filter-row" id="surfaceFilters">
+          <span class="filter-label">바닥</span>
+          <button class="filter-btn active" data-surface="all" type="button">전체</button>
+          <button class="filter-btn" data-surface="하드" type="button">하드</button>
+          <button class="filter-btn" data-surface="인조잔디" type="button">인조잔디</button>
+          <button class="filter-btn" data-surface="클레이" type="button">클레이</button>
+          <button class="filter-btn" data-surface="카펫잔디" type="button">카펫잔디</button>
+        </div>
+
+        <div class="court-list" id="courtList"></div>
+      </section>
+    </div>
+
+    <!-- TAB 2: 일정·투표·양도 -->
+    <div class="tab-panel" id="tab-schedule">
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <h2 style="margin:0;">📅 새 클럽 일정 만들기 (공용)</h2>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="clubSyncStatus" style="font-size:12px;color:var(--court);font-weight:700;">불러오는 중...</span>
+            <button class="btn-secondary" id="refreshClubBtn" type="button">🔄 새로고침</button>
+          </div>
+        </div>
+        <p class="section-desc">여기서 일정 만들고 이름 입력해서 참석을 누르면, 오픈톡방 친구들 화면에도 똑같이 보여!</p>
+        <form id="eventForm">
+          <div class="form-grid">
+            <div class="field">
+              <label for="evTitle">일정 제목</label>
+              <input id="evTitle" type="text" placeholder="예: 토요일 서울숲 2시간 모임" required />
+            </div>
+            <div class="field">
+              <label for="evDate">날짜</label>
+              <input id="evDate" type="date" required />
+            </div>
+            <div class="field">
+              <label for="evTime">시간</label>
+              <input id="evTime" type="text" placeholder="예: 10:00 ~ 12:00" required />
+            </div>
+            <div class="field">
+              <label for="evPlace">코트 장소</label>
+              <input id="evPlace" type="text" placeholder="예: 서울숲 1코트 → 5코트" required />
+            </div>
+            <div class="field">
+              <label for="evCap">정원 (명)</label>
+              <input id="evCap" type="text" placeholder="예: 4" />
+            </div>
+          </div>
+          <button class="btn-primary" type="submit">일정 등록하기</button>
+        </form>
+        <div id="eventList"></div>
+      </section>
+
+      <section class="card">
+        <h2>🎟️ 티켓팅 오픈 알림 / 취소·양도표 메모판</h2>
+        <p class="section-desc">자동 스크래핑 대신 클럽원들이 직접 오픈 시간과 취소·양도표를 공유하는 안전한 게시판이야.</p>
+        <form id="noticeForm">
+          <div class="form-grid">
+            <div class="field">
+              <label for="ntType">종류</label>
+              <select id="ntType">
+                <option value="티켓팅 오픈">티켓팅 오픈 알림</option>
+                <option value="양도표">양도표 공유</option>
+                <option value="취소표 제보">취소표 제보</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ntDate">날짜 (선택)</label>
+              <input id="ntDate" type="date" />
+            </div>
+            <div class="field">
+              <label for="ntAuthor">올린 사람</label>
+              <input id="ntAuthor" type="text" placeholder="닉네임" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="ntContent">내용</label>
+            <input id="ntContent" type="text" placeholder="예: 매월 1일 오전 9시 서울숲 오픈 / 토요일 14-16시 1자리 양도" required />
+          </div>
+          <button class="btn-primary" type="submit">게시판에 올리기</button>
+        </form>
+        <div id="noticeList"></div>
+      </section>
+    </div>
+
+    <!-- TAB 3: 전적·복기 -->
+    <div class="tab-panel" id="tab-matches">
+      <section class="card">
+        <h2>📊 나의 전적 & 복기 노트</h2>
+        <p class="section-desc">스코어, 코트, 잘된 점/아쉬운 점, 경기 영상 링크까지 한 번에 기록해 두자!</p>
+        <div class="stat-row" id="matchStats"></div>
+        <form id="matchForm">
+          <div class="form-grid">
+            <div class="field">
+              <label for="mDate">경기 날짜</label>
+              <input id="mDate" type="date" required />
+            </div>
+            <div class="field">
+              <label for="mCourt">코트 장소</label>
+              <input id="mCourt" type="text" placeholder="예: 손기정체육공원" required />
+            </div>
+            <div class="field">
+              <label for="mOpponent">상대 / 파트너</label>
+              <input id="mOpponent" type="text" placeholder="예: 민수 (복식)" />
+            </div>
+            <div class="field">
+              <label for="mScore">스코어</label>
+              <input id="mScore" type="text" placeholder="예: 6-4, 4-6" required />
+            </div>
+            <div class="field">
+              <label for="mResult">결과</label>
+              <select id="mResult">
+                <option value="승">승리</option>
+                <option value="패">패배</option>
+                <option value="무/연습">연습·무승부</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="mVideo">영상 링크 (선택)</label>
+              <input id="mVideo" type="url" placeholder="https://drive.google.com/..." />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="mNote">복기 노트</label>
+            <textarea id="mNote" placeholder="예: 포핸드 깊이는 좋았음. 세컨드 서브 때 너무 짧게 들어간 게 아쉬움!"></textarea>
+          </div>
+          <button class="btn-primary" type="submit">전적 저장하기</button>
+        </form>
+        <div id="matchList"></div>
+      </section>
+    </div>
+
+    <!-- TAB 4: 영상 드라이브 -->
+    <div class="tab-panel" id="tab-videos">
+      <section class="card">
+        <h2>🎥 클럽 경기 영상 드라이브 연결</h2>
+        <p class="section-desc">영상 파일은 용량이 커서 무료 사이트에 직접 올리기 어려워. 대신 <strong>구글 드라이브 공유 폴더</strong>나 <strong>유튜브 일부공개 링크</strong>를 여기에 연결해 두면 클럽원 모두가 편하게 볼 수 있어!</p>
+
+        <div class="field" style="margin-bottom:10px;">
+          <label for="driveUrlInput">구글 드라이브 공용 폴더 주소 (https://...)</label>
+          <input id="driveUrlInput" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="btn-primary" id="saveDriveBtn" type="button">폴더 주소 저장</button>
+          <a class="court-go hidden" id="openDriveLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">드라이브 폴더 열기 ↗</a>
+          <span id="driveStatus" style="font-size:12px;color:var(--muted);"></span>
+        </div>
+
+        <div class="next-step-box" style="margin-top:18px;">
+          <strong>💡 영상 AI 분석은 어떻게 하면 좋을까?</strong>
+          <p style="margin:6px 0 0;font-size:13px;color:#46564d;">
+            직접 만든 무료 웹사이트 안에 자동 AI 영상 분석 기능까지 넣는 건 용량·비용이 많이 들어서 지금은 어려워.
+            대신 <strong>드라이브에 영상을 올린 뒤, 전적·복기 노트에 영상 링크랑 "몇 분 몇 초에 어떤 샷이 아쉬웠는지" 메모</strong>를 같이 적는 게 1단계로 가장 알차고 공짜야!
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 5: 공식 상태판 (B) -->
+    <div class="tab-panel" id="tab-api">
+      <section class="card">
+        <h2>🔌 서울시 공공예약 공식 상태판</h2>
+        <p class="section-desc">
+          서울 열린데이터광장 공식 Open API(<code>ListPublicReservationSport</code>)에서 <strong>테니스장 접수중 / 마감 / 안내중</strong> 상태를 안전하게 불러와!
+          (※ 시간대별 취소표는 공식 API에 없어.)
+        </p>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+          <button class="btn-primary" id="seoulLoadBtn" type="button">🔄 공식 현황 불러오기</button>
+          <button class="btn-secondary" id="seoulSampleBtn" type="button">🧪 샘플 5건 미리보기</button>
+          <span id="seoulStatusMsg" style="font-size:13px;color:var(--muted);font-weight:700;">탭을 열면 자동으로 확인해!</span>
+        </div>
+
+        <div id="seoulSetupBox" class="next-step-box" style="display:none;margin-bottom:14px;">
+          <strong>🔑 전체 테니스장을 보려면 무료 인증키 1개만 넣으면 돼!</strong>
+          <ol style="margin:8px 0 0;padding-left:18px;font-size:13px;color:#3d4d44;line-height:1.6;">
+            <li><a class="text-link" href="https://data.seoul.go.kr/" target="_blank" rel="noopener noreferrer">서울 열린데이터광장 ↗</a> 회원가입 후 <strong>일반 인증키(무료)</strong> 발급</li>
+            <li>Vercel 프로젝트 설정 → <strong>Environment Variables</strong>에서 이름 <code>SEOUL_OPENAPI_KEY</code>, 값에 인증키 추가 (Type: <strong>Secret</strong>)</li>
+            <li>재배포하면 자동으로 서울시 전체 테니스장 현황이 떠!</li>
+          </ol>
+        </div>
+
+        <div class="filter-row" id="seoulStatusFilters" style="display:none;">
+          <span class="filter-label">상태</span>
+          <button class="filter-btn active" data-sstatus="all" type="button">전체</button>
+          <button class="filter-btn" data-sstatus="접수중" type="button">접수중</button>
+          <button class="filter-btn" data-sstatus="마감" type="button">마감</button>
+          <button class="filter-btn" data-sstatus="안내중" type="button">안내중</button>
+          <input id="seoulSearchInput" type="text" placeholder="코트·자치구 검색 (예: 마포, 서울숲)" style="max-width:240px;padding:6px 10px;font-size:13px;" />
+        </div>
+
+        <div class="court-list" id="seoulCourtList"></div>
+      </section>
+    </div>
+
+    <!-- TAB 6: 코트 지도 -->
+    <div class="tab-panel" id="tab-map">
+      <section class="card">
+        <h2>🗺️ 코트 위치 · 네이버 지도 바로가기</h2>
+        <p class="section-desc">
+          네이버 지도 API 키 없이도 바로 쓸 수 있게, 각 코트의 <strong>네이버 지도 검색·길찾기</strong> 버튼을 모아 뒀어!
+        </p>
+        <div class="field" style="max-width:320px;margin-bottom:14px;">
+          <label for="mapSearchInput">코트 이름 빠르게 찾기</label>
+          <input id="mapSearchInput" type="text" placeholder="예: 서울숲, 올림픽, 매헌" />
+        </div>
+        <div class="court-list" id="mapCourtList"></div>
+        <div class="next-step-box" style="margin-top:18px;">
+          <strong>💡 페이지 안에 지도를 직접 띄우고 싶다면?</strong>
+          <p style="margin:6px 0 0;font-size:13px;color:#46564d;">
+            페이지 안에 내장 지도를 넣으려면 네이버 클라우드 플랫폼에서 무료 지도 키를 발급받아야 해.
+            원하면 다음 단계에서 같이 하나씩 연결할 수 있어!
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 7: 서버시간 -->
+    <div class="tab-panel" id="tab-clock">
+      <section class="card">
+        <h2>⏱️ 티켓팅 시계 & 7개 사이트 서버시간</h2>
+        <p class="section-desc">
+          크롬 보안 규칙 때문에 일반 웹페이지 혼자선 다른 회사 서버시간을 직접 읽어올 수 없어.
+          그래서 <strong>내 기기 기준 초정밀 시계</strong>와 <strong>각 사이트별 네이비즘 서버시간 바로가기</strong>를 한곳에 모았어!
+        </p>
+
+        <div class="rule-card" style="text-align:center;padding:24px 16px;background:linear-gradient(135deg,#1d5b3a,#144129);color:#ffffff;border:none;margin-bottom:16px;">
+          <div style="font-size:12px;color:#ccf24f;font-weight:800;margin-bottom:6px;">현재 시각 (내 컴퓨터/폰 시계 기준 · KST)</div>
+          <div id="liveClock" style="font-size:44px;font-weight:900;letter-spacing:0.03em;font-variant-numeric:tabular-nums;">--:--:--.---</div>
+          <div id="liveDate" style="font-size:13px;color:#dcebe2;margin-top:4px;"></div>
+        </div>
+
+        <div class="rule-card" style="margin-bottom:18px;">
+          <div class="label">🔔 티켓팅 오픈 카운트다운 (소리 알림)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:8px;">
+            <input id="targetTimeInput" type="time" step="1" value="09:00:00" style="max-width:150px;" />
+            <button class="btn-primary" id="startCountdownBtn" type="button">카운트다운 시작</button>
+            <button class="btn-secondary" id="stopCountdownBtn" type="button">중지</button>
+            <strong id="countdownDisplay" style="font-size:18px;color:var(--court);font-variant-numeric:tabular-nums;">대기 중</strong>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+            목표 시각이 되면 짧은 "삐빅!" 소리와 함께 알려 줘. (오픈 1분 전쯤 네이비즘 버튼으로 실제 서버시간 오차도 확인해 봐!)
+          </div>
+        </div>
+
+        <h3 style="margin:0 0 10px;font-size:16px;">예약 사이트 7곳 — 네이비즘 서버시간 바로가기</h3>
+        <div class="court-list" id="serverTimeList"></div>
+      </section>
+    </div>
+
+    <footer>
+      연남's 테니스봇 · 안전 모드 (제재 걱정 0%)
+    </footer>
+  </div>
+
+  <script src="./courts-data.js"></script>
+  <script src="./seoul-links.js"></script>
+  <script src="./court-logic.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
